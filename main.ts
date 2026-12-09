@@ -4,7 +4,7 @@
 // Deterministic: the same line on every run. No network access,
 // no files read from outside this repository, no randomness.
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const ENTRY =
@@ -19,5 +19,17 @@ if ((ENTRY.match(/\./g) ?? []).length !== 1 || !ENTRY.endsWith(".")) {
 }
 
 const outDir = "/output";
+const outPath = join(outDir, "entry.txt");
 mkdirSync(outDir, { recursive: true });
-writeFileSync(join(outDir, "entry.txt"), ENTRY, "utf8");
+writeFileSync(outPath, ENTRY, "utf8");
+
+// Read-back verification: confirm what landed on disk is byte-identical
+// to the intended entry and still within the 1-140 character gate, so a
+// truncated or partial write fails loudly instead of submitting silently.
+const written = readFileSync(outPath, "utf8");
+if (written !== ENTRY) {
+  throw new Error("entry.txt does not match the intended entry after write");
+}
+if (written.length < 1 || written.length > 140) {
+  throw new Error(`written entry is ${written.length} characters, must be 1-140`);
+}
